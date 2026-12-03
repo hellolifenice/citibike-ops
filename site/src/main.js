@@ -42,9 +42,10 @@ function table(el, cols, rows) {
 function baseMap(el, center = [40.735, -73.99], zoom = 12) {
   const dark = matchMedia("(prefers-color-scheme: dark)").matches;
   const map = L.map(el, { scrollWheelZoom: false, attributionControl: true }).setView(center, zoom);
-  L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? "dark_all" : "light_all"}/{z}/{x}/{y}{r}.png`, {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
-    subdomains: "abcd", maxZoom: 19,
+  // OpenStreetMap tiles need no API key. In dark mode they are inverted and greyed with CSS.
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19, className: dark ? "tiles-dark" : "tiles-light",
   }).addTo(map);
   return map;
 }
@@ -52,8 +53,11 @@ function baseMap(el, center = [40.735, -73.99], zoom = 12) {
 // ---------------------------------------------------------------- sections
 function overview(ov, findings, live, daily) {
   if (ov.is_sample_data) $("sample-banner").hidden = false;
-  $("lede").innerHTML = `Built from <b>${n0(ov.trips_in_window)}</b> trips (${fmtDate(ov.data_from, { month: "short", year: "numeric" })} – ${fmtDate(ov.data_to, { month: "short", year: "numeric" })}),
-    live snapshots of every station every 30 minutes, and daily weather. Updated automatically.`;
+  const month = { month: "short", year: "numeric" };
+  $("lede").innerHTML = `Built from <b>${n0(ov.trips_in_window)}</b> trips (${fmtDate(ov.data_from, month)} – ${fmtDate(ov.data_to, month)}),
+    live snapshots of every station every 30 minutes, and daily weather.
+    <span class="muted">Live status refreshes every 30 minutes. Citi Bike publishes each month's trips a few weeks after the month ends,
+    and new months load automatically.</span>`;
   $("tiles").innerHTML = [
     tile("Trips analysed", n0(ov.trips_in_window), `${n0(ov.avg_weekday_trips)} per weekday on average`),
     tile("Stations", n0(ov.stations_total), "New York City + Jersey City / Hoboken"),

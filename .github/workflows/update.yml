@@ -44,7 +44,7 @@ jobs:
           if ls data/trips/station_day/*.parquet >/dev/null 2>&1 && ls data/weather/*.parquet >/dev/null 2>&1; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::No trip history yet. Run the 'Weekly ingest' workflow once to load it."
+            echo "::notice::No trip history yet. Run the 'Daily ingest' workflow once to load it."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
 

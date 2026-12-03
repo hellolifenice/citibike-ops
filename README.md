@@ -6,7 +6,7 @@ An end-to-end analytics project built on Citi Bike's public data. It answers one
 
 > **Which stations run out of bikes or docks, when does it happen, and how many bikes should a rebalancing crew move before each rush hour?**
 
-The site records Citi Bike's live feed every 30 minutes, rebuilds itself every hour, and loads the published trip history every week. Nobody has to run anything by hand.
+The site records Citi Bike's live feed every 30 minutes, rebuilds itself every hour, and checks for newly published trip history every day. Nobody has to run anything by hand.
 
 ---
 
@@ -27,8 +27,8 @@ The site records Citi Bike's live feed every 30 minutes, rebuilds itself every h
 ```mermaid
 flowchart LR
   A[Citi Bike GBFS<br/>live station feed] -->|every 30 min| P1[snapshot_status.py]
-  B[Citi Bike trip history<br/>public S3, monthly zips] -->|weekly| P2[ingest_trips.py]
-  C[NOAA daily weather] -->|weekly| P3[ingest_weather.py]
+  B[Citi Bike trip history<br/>public S3, monthly zips] -->|daily| P2[ingest_trips.py]
+  C[NOAA daily weather] -->|daily| P3[ingest_weather.py]
   P1 & P2 & P3 --> D[(Parquet files<br/>data branch)]
   D --> E[dbt + DuckDB<br/>staging → intermediate → marts<br/>41 tests]
   E --> F[analysis/run_analysis.py<br/>statsmodels · scipy · scikit-learn]
@@ -45,7 +45,7 @@ flowchart LR
 - **Warehouse:** dbt-core + dbt-duckdb, a star schema (`dim_station`, `fct_station_day`, `fct_station_status`, …), generic and singular tests, a source freshness check, and auto-generated docs
 - **Analysis:** pandas, statsmodels (OLS, HC3), scipy (hypothesis tests), scikit-learn (k-means, HistGradientBoosting, RidgeCV)
 - **Front end:** Vite, Observable Plot, Leaflet, light and dark mode, colour-blind-checked palette
-- **Automation:** GitHub Actions (30-minute collector, hourly rebuild, weekly ingest) and GitHub Pages
+- **Automation:** GitHub Actions (30-minute collector, hourly rebuild, daily ingest) and GitHub Pages
 
 ## Data model (dbt)
 
@@ -76,11 +76,13 @@ Issues found by the tests on the real data, and how they're handled:
 
 ## How it runs
 
+Citi Bike publishes each month's trip file a few weeks after the month ends, so trip history runs about one month behind. Live station status is current to within 30 minutes.
+
 | Workflow | Schedule | What it does |
 |---|---|---|
 | `snapshot.yml` | runs continuously | Snapshot of every station every 30 minutes → save to `data` branch → start a rebuild every hour. Each run lasts about 5.5 hours, then starts the next one (GitHub's scheduler alone is too unreliable for frequent jobs) |
 | `update.yml` | hourly (from the collector), on every push, daily backup | `dbt build` (with tests) → analysis → build the site → deploy to Pages |
-| `ingest.yml` | weekly (Monday), or manually | Load any new monthly trip files (keeps the latest 12 months) and NOAA weather → save to `data` branch → trigger `update.yml` |
+| `ingest.yml` | daily, or manually | Load any newly published monthly trip files (keeps the latest 12 months) and NOAA weather → save to `data` branch → trigger `update.yml` |
 
 If a dbt test fails, the deploy stops and the last good version stays live.
 
