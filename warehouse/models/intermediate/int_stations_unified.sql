@@ -16,7 +16,8 @@ select
     g.capacity,
     coalesce(
         g.city,
-        case when t.seen_in_jc_file or (t.lon < -74.02 and t.lat < 40.76) then 'Jersey City / Hoboken'
+        case when t.seen_in_jc_file
+               or (t.lon < -74.02 and t.lat >= 40.70) or (t.lon < -74.03 and t.lat >= 40.66) then 'Jersey City / Hoboken'
              else 'New York City' end)              as city,
     g.gbfs_station_id is not null                   as is_live_now,
     coalesce(t.departures_in_window, 0)             as departures_in_window

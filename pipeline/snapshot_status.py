@@ -82,11 +82,16 @@ def _city(row) -> str:
     region = str(row.get("region_name", "")).lower()
     if "jc" in region or "jersey" in region or "hoboken" in region:
         return "Jersey City / Hoboken"
-    # Fallback on coordinates: west of the Hudson is New Jersey.
+    if "nyc" in region or "new york" in region:
+        return "New York City"
+    # No region: fall back on coordinates. New Jersey is west of the Hudson, but Bay Ridge
+    # (Brooklyn) and Governors Island sit just as far west further south, so latitude matters too.
     try:
-        return "Jersey City / Hoboken" if float(row["lon"]) < -74.02 and float(row["lat"]) < 40.76 else "New York City"
+        lat, lon = float(row["lat"]), float(row["lon"])
     except (TypeError, ValueError, KeyError):
         return "New York City"
+    in_nj = (lon < -74.02 and lat >= 40.70) or (lon < -74.03 and lat >= 40.66)
+    return "Jersey City / Hoboken" if in_nj else "New York City"
 
 
 if __name__ == "__main__":

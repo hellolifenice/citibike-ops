@@ -97,3 +97,4 @@ td.num, th.num { text-align: right; }
 .tiles-light { filter: grayscale(1) contrast(0.9) brightness(1.05); }
 .tiles-dark  { filter: grayscale(1) invert(1) brightness(0.85) contrast(0.9); }
 .lede .muted { display: block; margin-top: 6px; font-size: 0.9em; opacity: 0.75; }
+.muted-small { font-size: 0.9em; opacity: 0.7; }

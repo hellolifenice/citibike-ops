@@ -59,7 +59,7 @@ def overview_and_live() -> dict:
     live = q("""
         with last as (select max(snapshot_at) as ts from marts.fct_station_status)
         select s.station_key, s.name, s.city, s.station_type, s.capacity, d.lat, d.lon,
-               s.bikes_available, s.ebikes_available, s.docks_available, s.is_empty, s.is_full, s.is_in_service, s.snapshot_at
+               s.bikes_available, s.ebikes_available, s.docks_available, s.bikes_disabled, s.docks_disabled, s.is_empty, s.is_full, s.is_in_service, s.snapshot_at
         from marts.fct_station_status s join last on s.snapshot_at = last.ts
         left join marts.dim_station d using (station_key)
     """)
@@ -78,6 +78,7 @@ def overview_and_live() -> dict:
         "stations_live": int(len(live)),
         "live_snapshot_at": live.snapshot_at.max() if len(live) else None,
         "live_empty_now": int(live.is_empty.sum()), "live_full_now": int(live.is_full.sum()),
+        "live_offline_now": int((~live.is_in_service.astype(bool)).sum()),
         "live_bikes_available": int(live.bikes_available.sum()),
         "snapshots_collected": int(q("select count(distinct snapshot_at) from marts.fct_station_status").iloc[0, 0]),
         "busiest_day": records(sysday.nlargest(1, "trips")[["day", "trips", "tmax_f", "precip_in"]])[0],

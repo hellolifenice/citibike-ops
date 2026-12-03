@@ -7,6 +7,7 @@ select
     num_ebikes_available                             as ebikes_available,
     num_docks_available                              as docks_available,
     num_bikes_disabled                               as bikes_disabled,
+    num_docks_disabled                               as docks_disabled,
     -- a station reporting no bikes and no docks at all is offline, not "empty and full"
     is_renting = 1 and is_returning = 1
         and num_bikes_available + num_docks_available > 0 as is_in_service

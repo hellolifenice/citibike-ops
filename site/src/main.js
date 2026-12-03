@@ -61,7 +61,7 @@ function overview(ov, findings, live, daily) {
   $("tiles").innerHTML = [
     tile("Trips analysed", n0(ov.trips_in_window), `${n0(ov.avg_weekday_trips)} per weekday on average`),
     tile("Stations", n0(ov.stations_total), "New York City + Jersey City / Hoboken"),
-    tile("Empty right now", n0(ov.live_empty_now), `of ${n0(ov.stations_live)} live stations`),
+    tile("Empty right now", n0(ov.live_empty_now), `of ${n0(ov.stations_live)} stations${ov.live_offline_now ? ` · ${n0(ov.live_offline_now)} offline` : ""}`),
     tile("Full right now", n0(ov.live_full_now), "no free dock to return a bike"),
     tile("Members", pct(ov.member_share_pct), `e-bikes: ${pct(ov.ebike_share_pct)} of trips`),
   ].join("");
@@ -71,20 +71,29 @@ function overview(ov, findings, live, daily) {
     : "Live snapshot not collected yet.";
 
   // live map
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const popup = (s) => {
+    const out = [s.bikes_disabled && plural(s.bikes_disabled, "bike"), s.docks_disabled && plural(s.docks_disabled, "dock")].filter(Boolean);
+    const total = s.capacity ? ` · ${s.capacity} docks total` : "";
+    return `<b>${esc(s.name)}</b><br>${esc(s.city)} · ${esc(s.station_type || "")}<br>
+      ${plural(s.bikes_available, "bike")} (${s.ebikes_available} e-bikes) · ${s.docks_available} free docks${total}
+      ${out.length ? `<br><span class="muted-small">${out.join(" and ")} out of service</span>` : ""}
+      ${!s.is_in_service ? "<br><b>Offline</b> (not renting or returning bikes)" : s.is_empty ? "<br><b>Empty</b>" : s.is_full ? "<br><b>Full</b>" : ""}`;
+  };
   const c = C();
   const map = baseMap($("map"));
-  const col = (s) => (s.is_empty ? c.critical : s.is_full ? c.serious : c.s1);
+  const offline = (s) => !s.is_in_service;
+  const col = (s) => (offline(s) ? c.ink2 : s.is_empty ? c.critical : s.is_full ? c.serious : c.s1);
   const pts = live.filter((s) => s.lat && s.lon);
   pts.sort((a, b) => (a.is_empty || a.is_full) - (b.is_empty || b.is_full)); // problems drawn on top
   for (const s of pts) {
     L.circleMarker([s.lat, s.lon], {
-      radius: s.is_empty || s.is_full ? 5 : 3.5, color: c.surface, weight: 1, fillColor: col(s), fillOpacity: 0.95,
-    }).bindPopup(`<b>${esc(s.name)}</b><br>${esc(s.city)} · ${esc(s.station_type || "")}<br>
-      ${s.bikes_available} bikes (${s.ebikes_available} e-bikes) · ${s.docks_available} free docks
-      ${s.is_empty ? "<br><b>Empty</b>" : s.is_full ? "<br><b>Full</b>" : ""}`).addTo(map);
+      radius: s.is_empty || s.is_full ? 5 : 3.5, color: c.surface, weight: 1, fillColor: col(s),
+      fillOpacity: offline(s) ? 0.45 : 0.95,
+    }).bindPopup(popup(s)).addTo(map);
   }
   if (pts.length) map.fitBounds(L.latLngBounds(pts.map((s) => [s.lat, s.lon])), { padding: [10, 10] });
-  $("map-legend").innerHTML = legend([[c.critical, "Empty — no bikes"], [c.serious, "Full — no free docks"], [c.s1, "Has bikes and docks"]]).replace(/^<div class="legend">|<\/div>$/g, "");
+  $("map-legend").innerHTML = legend([[c.critical, "Empty — no bikes"], [c.serious, "Full — no free docks"], [c.s1, "Has bikes and docks"], [c.ink2, "Offline"]]).replace(/^<div class="legend">|<\/div>$/g, "");
 
   // daily trips
   const el = $("chart-daily");

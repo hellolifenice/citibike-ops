@@ -13,6 +13,8 @@ select
     st.bikes_available,
     st.ebikes_available,
     st.docks_available,
+    st.bikes_disabled,
+    st.docks_disabled,
     st.is_in_service,
     st.is_in_service and st.bikes_available = 0               as is_empty,
     st.is_in_service and st.docks_available = 0               as is_full,
