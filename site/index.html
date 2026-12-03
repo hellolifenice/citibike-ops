@@ -138,7 +138,7 @@
       <p class="eyebrow">Under the hood</p>
       <h2 class="section-title">How it's built</h2>
       <div class="pipeline">
-        <div class="step"><b>1 · Collect</b><span>GitHub Actions pulls live station status every hour, monthly trip files and daily NOAA weather</span></div>
+        <div class="step"><b>1 · Collect</b><span>GitHub Actions pulls live station status every 30 minutes, monthly trip files and daily NOAA weather</span></div>
         <div class="step"><b>2 · Store</b><span>Python + DuckDB shrink ~4M trips/month into compact Parquet tables</span></div>
         <div class="step"><b>3 · Model</b><span>dbt builds a star schema (stations, station-days, snapshots) with automated data tests</span></div>
         <div class="step"><b>4 · Analyse</b><span>Regression, hypothesis tests, k-means segments, forecast model, rebalancing optimiser</span></div>

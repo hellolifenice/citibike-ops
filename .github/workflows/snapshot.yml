@@ -1,0 +1,50 @@
+name: Live status collector (every 30 min)
+
+# GitHub's scheduler is unreliable for frequent cron jobs, so this job runs a loop:
+# a snapshot of every station every 30 minutes for ~5.5 hours, a site rebuild every
+# hour, then it starts the next run of itself. The cron line restarts the chain if
+# it ever stops.
+on:
+  schedule:
+    - cron: "7 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # push the data branch
+  actions: write    # start the rebuild and the next run
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ROUNDS: 11          # 11 x 30 min = 5.5 hours
+      EVERY_SECONDS: 1800
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Collect snapshots
+        run: |
+          for i in $(seq 1 "$ROUNDS"); do
+            start=$(date +%s)
+            echo "::group::round $i"
+            scripts/data_branch.sh pull \
+              && python pipeline/snapshot_status.py \
+              && scripts/data_branch.sh push \
+              || echo "::warning::snapshot round $i failed, trying again next round"
+            if [ $((i % 2)) -eq 1 ]; then gh workflow run update.yml --ref "${{ github.ref_name }}" || true; fi
+            echo "::endgroup::"
+            [ "$i" -lt "$ROUNDS" ] && sleep $(( EVERY_SECONDS - ($(date +%s) - start) > 0 ? EVERY_SECONDS - ($(date +%s) - start) : 0 ))
+          done
+      - name: Start the next run
+        if: always()
+        run: gh workflow run snapshot.yml --ref "${{ github.ref_name }}"

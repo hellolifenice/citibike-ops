@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DB = os.getenv("DUCKDB_PATH", str(ROOT / "warehouse" / "citibike.duckdb"))
 OUT = ROOT / "site" / "public" / "data"
 OUT.mkdir(parents=True, exist_ok=True)
+MIN_SNAPSHOT_DAYS = 7  # empty/full ranking needs a full week of live snapshots
 con = duckdb.connect(DB, read_only=True)
 q = lambda sql: con.execute(sql).df()  # noqa: E731
 TRUCK = 20  # bikes per van trip
@@ -308,7 +309,12 @@ def rebalancing() -> dict:
                                                      "pct_empty_pm_peak", "pct_full_pm_peak", "problem_rank"]]),
            "top10_share_of_unusable_time_pct": share_top10,
            "stations_unusable_over_20pct": int((rel.pct_time_unusable > 0.2).sum()),
-           "stations_measured": len(rel)}
+           "stations_measured": len(rel),
+           **q("""select count(distinct snapshot_at) as snapshots, count(distinct cast(snapshot_at as date)) as snapshot_days,
+                         min(snapshot_at) as snapshots_since from marts.fct_station_status""").iloc[0].to_dict()}
+    res["snapshots"] = int(res["snapshots"]); res["snapshot_days"] = int(res["snapshot_days"])
+    res["snapshots_since"] = str(res["snapshots_since"])
+    res["ranking_ready"] = res["snapshot_days"] >= MIN_SNAPSHOT_DAYS
     save("rebalancing", res)
     return res
 
@@ -329,8 +335,12 @@ def findings(ov, we, rd, fc, rb) -> None:
     f = [
         f"{ov['trips_in_window']:,} trips analysed across {ov['stations_total']:,} stations in NYC and Jersey City/Hoboken "
         f"({pd.Timestamp(ov['data_from']):%b %Y} – {pd.Timestamp(ov['data_to']):%b %Y}).",
-        f"The 10 worst stations account for {rb['top10_share_of_unusable_time_pct']:.0f}% of all time stations sat empty or full; "
-        f"{rb['stations_unusable_over_20pct']} stations were unusable more than 20% of the time.",
+        (f"The 10 worst stations account for {rb['top10_share_of_unusable_time_pct']:.0f}% of all time stations sat empty or full; "
+         f"{rb['stations_unusable_over_20pct']} stations were unusable more than 20% of the time "
+         f"({rb['snapshots']:,} live snapshots over {rb['snapshot_days']} days)."
+         if rb["ranking_ready"] else
+         f"Live station status has been recorded every 30 minutes since {pd.Timestamp(rb['snapshots_since']):%b %-d, %Y} "
+         f"({rb['snapshots']:,} snapshots so far); the empty/full ranking is published once {MIN_SNAPSHOT_DAYS} days are collected."),
         f"Rain matters: each inch of rain cuts daily ridership by about {abs(we['rain_effect_pct_per_inch']):.0f}% "
         f"(regression on {we['n_days']} days, R² = {we['r2']:.2f}).",
         f"Casual riders take trips {rd['casual_avg_duration'] - rd['member_avg_duration']:.1f} minutes longer than members on average "

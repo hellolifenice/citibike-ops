@@ -1,9 +1,9 @@
 select
     station_id                    as gbfs_station_id,
-    cast(short_name as varchar)   as station_key,      -- matches start_station_id in trip files
+    {{ station_key('short_name') }} as station_key,   -- matches the station ids in trip files
     name,
     lat,
     lon,
-    capacity,
+    nullif(capacity, 0)           as capacity,         -- the feed reports 0 for closed or temporary stations
     city
 from {{ source('raw', 'station_information') }}

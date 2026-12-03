@@ -17,7 +17,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: data-branch
+  group: ingest
   cancel-in-progress: false
 
 jobs:
@@ -39,8 +39,8 @@ jobs:
         run: python pipeline/ingest_trips.py $MONTHS
       - name: Weather (NOAA daily summaries)
         run: python pipeline/ingest_weather.py
-      - name: Station list (needed for the first build)
-        run: python pipeline/snapshot_status.py
+      - name: Pick up live snapshots saved while this ran
+        run: scripts/data_branch.sh pull status stations
       - name: Save data branch
         run: scripts/data_branch.sh push
       - name: Rebuild the site

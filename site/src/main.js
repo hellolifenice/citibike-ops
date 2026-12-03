@@ -53,7 +53,7 @@ function baseMap(el, center = [40.735, -73.99], zoom = 12) {
 function overview(ov, findings, live, daily) {
   if (ov.is_sample_data) $("sample-banner").hidden = false;
   $("lede").innerHTML = `Built from <b>${n0(ov.trips_in_window)}</b> trips (${fmtDate(ov.data_from, { month: "short", year: "numeric" })} – ${fmtDate(ov.data_to, { month: "short", year: "numeric" })}),
-    hourly live snapshots of every station, and daily weather. Updated automatically.`;
+    live snapshots of every station every 30 minutes, and daily weather. Updated automatically.`;
   $("tiles").innerHTML = [
     tile("Trips analysed", n0(ov.trips_in_window), `${n0(ov.avg_weekday_trips)} per weekday on average`),
     tile("Stations", n0(ov.stations_total), "New York City + Jersey City / Hoboken"),
@@ -100,8 +100,12 @@ function overview(ov, findings, live, daily) {
 
 function stations(rb, seg) {
   const c = C();
-  $("stations-lede").innerHTML = `The <b>10 worst stations</b> account for <b>${pct(rb.top10_share_of_unusable_time_pct)}</b> of all the time stations sat empty or full.
+  $("stations-lede").innerHTML = !rb.ranking_ready
+    ? `Live status is recorded every 30 minutes, starting ${fmtDate(rb.snapshots_since, { month: "short", day: "numeric", year: "numeric" })}
+       (<b>${n0(rb.snapshots)}</b> snapshots so far). The ranking of stations that fail riders most often appears here once a full week has been collected.`
+    : `The <b>10 worst stations</b> account for <b>${pct(rb.top10_share_of_unusable_time_pct)}</b> of all the time stations sat empty or full.
     <b>${rb.stations_unusable_over_20pct}</b> of ${n0(rb.stations_measured)} stations were unusable more than 20% of the time.`;
+  document.querySelector("#table-problems").closest(".card").style.display = rb.ranking_ready ? "" : "none";
   const maxU = Math.max(...rb.problem_stations.map((r) => r.pct_time_empty + r.pct_time_full), 0.01);
   const bar = (v, color) => `<span class="bar" style="width:${Math.round(70 * v / maxU)}px;background:${color}"></span>`;
   table($("table-problems"), [

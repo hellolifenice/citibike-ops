@@ -1,7 +1,7 @@
 -- A trip that starts on the last day of a month and ends after midnight lands in two monthly files
 -- (departure in one, arrival in the next), so station-days are summed across files.
 select
-    station_id                                   as station_key,
+    {{ station_key('station_id') }}              as station_key,
     cast(day as date)                            as day,
     sum(departures)                              as departures,
     sum(arrivals)                                as arrivals,

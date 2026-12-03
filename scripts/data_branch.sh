@@ -2,8 +2,8 @@
 # The collected data lives on a separate `data` branch, kept as ONE commit that is
 # replaced on every update. The main branch stays code-only and the repo never
 # grows with hourly snapshots.
-#   scripts/data_branch.sh pull   # copy the data branch into ./data
-#   scripts/data_branch.sh push   # replace the data branch with ./data
+#   scripts/data_branch.sh pull [folders...]   # copy the data branch (or just some folders) into ./data
+#   scripts/data_branch.sh push                # replace the data branch with ./data
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
@@ -11,7 +11,8 @@ case "${1:-}" in
     mkdir -p data
     if git ls-remote --exit-code --heads origin data >/dev/null; then
       git fetch --quiet --depth 1 origin data
-      git archive FETCH_HEAD | tar -x -C data
+      shift
+      git archive FETCH_HEAD -- "$@" | tar -x -C data
       echo "data branch restored: $(find data -name '*.parquet' | wc -l) parquet files"
     else
       echo "no data branch yet - starting empty"
