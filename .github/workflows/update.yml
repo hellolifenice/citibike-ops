@@ -1,0 +1,94 @@
+name: Hourly update (live status -> rebuild -> deploy)
+
+# Every hour: take a snapshot of every station's bikes/docks, save it to the
+# `data` branch, rebuild the warehouse + analysis, and redeploy the website.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write   # push the data branch
+  pages: write      # deploy the site
+  id-token: write
+  actions: write    # keep scheduled workflows enabled
+
+concurrency:
+  group: data-branch
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Restore collected data
+        run: scripts/data_branch.sh pull
+
+      - name: Snapshot live station status (GBFS)
+        run: python pipeline/snapshot_status.py
+
+      - name: Save data branch
+        run: scripts/data_branch.sh push
+
+      - name: Check there is trip history to build from
+        id: ready
+        run: |
+          if ls data/trips/station_day/*.parquet >/dev/null 2>&1 && ls data/weather/*.parquet >/dev/null 2>&1; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No trip history yet. Run the 'Weekly ingest' workflow once to load it."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: dbt build + tests + analysis
+        if: steps.ready.outputs.ok == 'true'
+        run: ./run_pipeline.sh
+
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Build website
+        if: steps.ready.outputs.ok == 'true'
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+          mkdir -p dist/dbt-docs
+          cp ../warehouse/target/static_index.html dist/dbt-docs/index.html
+
+      - uses: actions/configure-pages@v5
+        if: steps.ready.outputs.ok == 'true'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          path: site/dist
+      - id: deploy
+        if: steps.ready.outputs.ok == 'true'
+        uses: actions/deploy-pages@v4
+
+      - name: Keep scheduled workflows enabled
+        # GitHub turns off schedules in repos with no activity for 60 days.
+        # Re-enabling through the API resets that timer.
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in update.yml ingest.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable" || true
+          done

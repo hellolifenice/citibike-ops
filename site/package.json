@@ -1,0 +1,17 @@
+{
+  "name": "citibike-ops-site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@observablehq/plot": "^0.6.19",
+    "d3": "^7.9.2",
+    "leaflet": "^1.9.4",
+    "vite": "^6.4.6"
+  }
+}

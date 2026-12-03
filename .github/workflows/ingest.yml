@@ -1,0 +1,49 @@
+name: Weekly ingest (trip history + weather)
+
+# Once a week: download any new monthly trip files from Citi Bike's public bucket
+# (keeps the latest 12 months), refresh NOAA weather, save to the `data` branch,
+# then trigger the hourly workflow to rebuild the site.
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      months:
+        description: "Optional: specific months to (re)load, e.g. 2026-09 2026-10"
+        required: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: data-branch
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Restore collected data
+        run: scripts/data_branch.sh pull
+      - name: Trip history (monthly files -> daily/hourly aggregates)
+        env:
+          MONTHS: ${{ github.event.inputs.months }}
+        run: python pipeline/ingest_trips.py $MONTHS
+      - name: Weather (NOAA daily summaries)
+        run: python pipeline/ingest_weather.py
+      - name: Station list (needed for the first build)
+        run: python pipeline/snapshot_status.py
+      - name: Save data branch
+        run: scripts/data_branch.sh push
+      - name: Rebuild the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update.yml --ref "${{ github.ref_name }}"

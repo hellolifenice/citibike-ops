@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: dim_station
+    description: One row per Citi Bike station (NYC + Jersey City/Hoboken) with a behaviour type.
+    columns:
+      - name: station_key
+        description: Station short id, as used in trip files.
+        data_tests: [unique, not_null]
+      - name: city
+        data_tests:
+          - accepted_values: {arguments: {values: ['New York City', 'Jersey City / Hoboken']}}
+      - name: station_type
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['Commuter destination', 'Commuter origin', 'Leisure', 'Balanced', 'Not enough trips']}
+      - name: capacity
+        data_tests:
+          - dbt_utils_free_positive_or_null
+
+  - name: fct_station_day
+    description: Daily departures, arrivals and net flow per station, with weather.
+    data_tests:
+      - unique_combination: {arguments: {columns: [station_key, day]}}
+    columns:
+      - name: station_key
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_station'), field: station_key}}
+      - name: departures
+        data_tests: [not_null]
+
+  - name: fct_system_day
+    description: Whole-system daily trips, member share and weather.
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+
+  - name: fct_station_status
+    description: Live snapshots with is_empty / is_full flags.
+    columns:
+      - name: station_key
+        data_tests:
+          - not_null: {config: {severity: warn}}
+
+  - name: mart_station_reliability
+    description: Share of snapshots each station was empty or full; ranked.
+    columns:
+      - name: station_key
+        data_tests: [unique, not_null]
+
+  - name: mart_station_needs
+    description: Bikes to deliver (+) or remove (-) before the weekday AM / PM peaks.
+    data_tests:
+      - unique_combination: {arguments: {columns: [station_key, peak]}}
+
+  - name: mart_data_quality
+    description: Monthly data-quality checks on the raw trip files.
+    columns:
+      - name: pct_kept
+        data_tests:
+          - min_value: {arguments: {threshold: 90}}

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Citi Bike Ops Intelligence — NYC &amp; Jersey City</title>
+  <meta name="description" content="Live analytics on Citi Bike: where stations run empty or full, what drives demand, a ridership forecast and a daily rebalancing plan. By Krishna Patel." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='9' cy='21' r='6' fill='none' stroke='%23257de0' stroke-width='3'/%3E%3Ccircle cx='23' cy='21' r='6' fill='none' stroke='%23257de0' stroke-width='3'/%3E%3Cpath d='M9 21 14 10h7l2 11' fill='none' stroke='%23191919' stroke-width='2.5'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <div class="brand">
+        <span class="dot"></span>
+        <div>
+          <div class="brand-title">Citi Bike Ops Intelligence</div>
+          <div class="brand-sub">NYC &amp; Jersey City · live station data · by <a href="https://www.linkedin.com/in/krishnapatel711/" target="_blank" rel="noopener">Krishna Patel</a></div>
+        </div>
+      </div>
+      <nav class="tabs" id="tabs">
+        <a href="#overview">Overview</a>
+        <a href="#stations">Problem stations</a>
+        <a href="#demand">What drives demand</a>
+        <a href="#forecast">Forecast</a>
+        <a href="#rebalancing">Rebalancing plan</a>
+        <a href="#methods">How it's built</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap" id="app">
+    <div id="sample-banner" class="banner" hidden>
+      Showing <b>sample data</b> — the real pipeline replaces this with live Citi Bike data on its next run.
+    </div>
+
+    <section id="overview">
+      <p class="eyebrow">The question</p>
+      <h1>Where and when do Citi Bike stations run empty or full — and how many bikes should operations move to fix it?</h1>
+      <p class="lede" id="lede"></p>
+      <div class="tiles" id="tiles"></div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Right now</h2>
+          <p class="sub" id="live-sub"></p>
+          <div id="map" class="map"></div>
+          <div class="legend" id="map-legend"></div>
+        </div>
+        <div class="card">
+          <h2>Key findings</h2>
+          <ol class="findings" id="findings"></ol>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Daily trips</h2>
+        <p class="sub">Every day in the data window, with the 7-day average. Hover for details.</p>
+        <div id="chart-daily" class="chart"></div>
+      </div>
+    </section>
+
+    <section id="stations">
+      <p class="eyebrow">Reliability</p>
+      <h2 class="section-title">Which stations fail riders most often</h2>
+      <p class="lede" id="stations-lede"></p>
+      <div class="card">
+        <h2>Most-often empty or full stations</h2>
+        <p class="sub">Share of live snapshots each station had <b>no bikes</b> (empty) or <b>no free docks</b> (full).</p>
+        <div id="table-problems" class="table-wrap"></div>
+      </div>
+      <div class="card">
+        <h2>Four kinds of station</h2>
+        <p class="sub" id="segments-sub"></p>
+        <div id="chart-segments" class="chart"></div>
+        <div id="segments-counts" class="pill-row"></div>
+      </div>
+    </section>
+
+    <section id="demand">
+      <p class="eyebrow">Demand drivers</p>
+      <h2 class="section-title">What drives ridership</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h2>The commute shape</h2>
+          <p class="sub">Average trips per hour across the whole system.</p>
+          <div id="chart-hourly" class="chart"></div>
+        </div>
+        <div class="card">
+          <h2>Weather</h2>
+          <p class="sub" id="weather-sub"></p>
+          <div id="chart-weather" class="chart"></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Members vs casual riders</h2>
+          <p class="sub" id="riders-sub"></p>
+          <div id="chart-riders" class="chart"></div>
+        </div>
+        <div class="card">
+          <h2>Busiest routes</h2>
+          <p class="sub">Most-ridden station-to-station pairs in the data window.</p>
+          <div id="table-routes" class="table-wrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="forecast">
+      <p class="eyebrow">Prediction</p>
+      <h2 class="section-title">Forecasting daily ridership</h2>
+      <p class="lede" id="forecast-lede"></p>
+      <div class="tiles" id="forecast-tiles"></div>
+      <div class="card">
+        <h2>Forecast vs what actually happened</h2>
+        <p class="sub">Test period the model never saw during training.</p>
+        <div id="chart-forecast" class="chart"></div>
+      </div>
+    </section>
+
+    <section id="rebalancing">
+      <p class="eyebrow">Decision</p>
+      <h2 class="section-title">The daily rebalancing plan</h2>
+      <p class="lede">For each weekday rush, the plan works out how many bikes every station must hold at the start so it never runs empty or full,
+        compares that with what it usually holds, and pairs stations with too many bikes with nearby stations that need them.</p>
+      <div class="peak-switch" id="peak-switch"></div>
+      <div class="tiles" id="plan-tiles"></div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Moves</h2>
+          <div id="map-moves" class="map"></div>
+        </div>
+        <div class="card">
+          <h2>Biggest moves</h2>
+          <div id="table-moves" class="table-wrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="methods">
+      <p class="eyebrow">Under the hood</p>
+      <h2 class="section-title">How it's built</h2>
+      <div class="pipeline">
+        <div class="step"><b>1 · Collect</b><span>GitHub Actions pulls live station status every hour, monthly trip files and daily NOAA weather</span></div>
+        <div class="step"><b>2 · Store</b><span>Python + DuckDB shrink ~4M trips/month into compact Parquet tables</span></div>
+        <div class="step"><b>3 · Model</b><span>dbt builds a star schema (stations, station-days, snapshots) with automated data tests</span></div>
+        <div class="step"><b>4 · Analyse</b><span>Regression, hypothesis tests, k-means segments, forecast model, rebalancing optimiser</span></div>
+        <div class="step"><b>5 · Publish</b><span>This static site rebuilds and redeploys automatically — no server to keep running</span></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Data quality checks</h2>
+          <p class="sub">Raw trip rows removed before analysis, per month.</p>
+          <div id="table-quality" class="table-wrap"></div>
+        </div>
+        <div class="card">
+          <h2>Tools &amp; links</h2>
+          <ul class="links">
+            <li><b>Stack:</b> Python, SQL (DuckDB), dbt, pandas, scikit-learn, statsmodels, GitHub Actions, Observable Plot, Leaflet</li>
+            <li><b>Data:</b> <a href="https://citibikenyc.com/system-data" target="_blank" rel="noopener">Citi Bike System Data</a> (trips + live GBFS feed), <a href="https://www.ncei.noaa.gov/" target="_blank" rel="noopener">NOAA</a> daily weather</li>
+            <li><a href="https://github.com/hellolifenice/citibike-ops" target="_blank" rel="noopener">Source code on GitHub</a></li>
+            <li><a href="./dbt-docs/index.html" target="_blank" rel="noopener">Data model documentation (dbt docs)</a></li>
+          </ul>
+          <p class="sub" id="built-at"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap foot">Built by <a href="https://www.linkedin.com/in/krishnapatel711/" target="_blank" rel="noopener">Krishna Patel</a> · Data: Citi Bike / Lyft and NOAA · Not affiliated with Citi Bike.</footer>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

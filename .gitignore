@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+node_modules/
+site/dist/
+site/public/data/
+warehouse/target/
+warehouse/logs/
+warehouse/dbt_packages/
+*.duckdb
+*.duckdb.wal
+logs/
+data/
+.DS_Store
+warehouse/.user.yml
+push_to_github.command

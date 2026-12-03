@@ -1,0 +1,39 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Compact Parquet files written by the Python ingestion scripts in /pipeline.
+    tables:
+      - name: trip_station_day
+        description: Departures / arrivals per station per day, from Citi Bike monthly trip files.
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/trips/station_day/*.parquet', filename=true)"}
+      - name: trip_station_profile
+        description: Average departures / arrivals per station by hour, weekday vs weekend, per month.
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/trips/station_profile/*.parquet', filename=true)"}
+      - name: trip_system_hour
+        description: Whole-system trips per hour.
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/trips/system_hour/*.parquet')"}
+      - name: trip_od_top
+        description: Top 500 origin -> destination station pairs per month.
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/trips/od_top/*.parquet', filename=true)"}
+      - name: trip_stations
+        description: Station names and coordinates as they appear in trip records.
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/trips/stations/*.parquet', filename=true)"}
+      - name: trip_quality
+        description: Data-quality counts per month (computed before cleaning).
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/trips/quality/*.parquet')"}
+      - name: station_information
+        description: Latest GBFS station list (id, name, coordinates, capacity, region).
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/stations/station_information.parquet')"}
+      - name: station_status
+        description: Live GBFS station status snapshots (hourly), last 30 days.
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/status/*.parquet')"}
+        loaded_at_field: snapshot_at
+        freshness:
+          warn_after: {count: 2, period: day}
+      - name: weather_daily
+        description: NOAA daily weather for Central Park (NY) and Newark (NJ).
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/weather/daily.parquet')"}
+      - name: trip_rider_day
+        description: Trips and trip-length statistics per day by rider type (member/casual) and bike type.
+        meta: {external_location: "read_parquet('{{ env_var('DATA_DIR', '../data') }}/trips/rider_day/*.parquet')"}
