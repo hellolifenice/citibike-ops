@@ -332,6 +332,15 @@ def tables() -> None:
                                   from marts.dim_station where lat is not null""")))
 
 
+def rain_sentence(we) -> str:
+    """Worded from the estimate itself, so it stays true if the effect changes size or direction."""
+    eff, p = we["rain_effect_pct_per_inch"], we.get("rain_p_value", 1.0)
+    fit = f"(regression on {we['n_days']} days, R² = {we['r2']:.2f})"
+    if p >= 0.05:
+        return f"Rain shows no clear effect on daily ridership once temperature and day of week are accounted for {fit}."
+    return f"Each inch of rain {'cuts' if eff < 0 else 'raises'} daily ridership by about {abs(eff):.0f}% {fit}."
+
+
 def findings(ov, we, rd, fc, rb) -> None:
     f = [
         f"{ov['trips_in_window']:,} trips analysed across {ov['stations_total']:,} stations in NYC and Jersey City/Hoboken "
@@ -342,9 +351,9 @@ def findings(ov, we, rd, fc, rb) -> None:
          if rb["ranking_ready"] else
          f"Live station status has been recorded every 30 minutes since {pd.Timestamp(rb['snapshots_since']):%b %-d, %Y} "
          f"({rb['snapshots']:,} snapshots so far); the empty/full ranking is published once {MIN_SNAPSHOT_DAYS} days are collected."),
-        f"Rain matters: each inch of rain cuts daily ridership by about {abs(we['rain_effect_pct_per_inch']):.0f}% "
-        f"(regression on {we['n_days']} days, R² = {we['r2']:.2f}).",
-        f"Casual riders take trips {rd['casual_avg_duration'] - rd['member_avg_duration']:.1f} minutes longer than members on average "
+        rain_sentence(we),
+        f"Casual riders take trips {abs(rd['casual_avg_duration'] - rd['member_avg_duration']):.1f} minutes "
+        f"{'longer' if rd['casual_avg_duration'] >= rd['member_avg_duration'] else 'shorter'} than members on average "
         f"(p {'< 0.001' if rd['duration_p_value'] < 0.001 else '= ' + format(rd['duration_p_value'], '.3f')}), and make up "
         f"{rd['casual_share_weekend_pct']:.0f}% of weekend trips vs {rd['casual_share_weekday_pct']:.0f}% on weekdays.",
         (f"The daily ridership forecast ({fc['selected_model'].lower()}) is off by {fc['wape_model_pct']:.1f}% on days it never saw, "

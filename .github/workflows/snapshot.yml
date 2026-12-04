@@ -1,8 +1,8 @@
 name: Live status collector (every 30 min)
 
 # GitHub's scheduler is unreliable for frequent cron jobs, so this job runs a loop:
-# a snapshot of every station every 30 minutes for ~5.5 hours, a site rebuild every
-# hour, then it starts the next run of itself. The cron line restarts the chain if
+# a snapshot of every station every 30 minutes for ~5.5 hours, each followed by a site
+# rebuild, then it starts the next run of itself. The cron line restarts the chain if
 # it ever stops.
 on:
   schedule:
@@ -41,7 +41,7 @@ jobs:
               && python pipeline/snapshot_status.py \
               && scripts/data_branch.sh push \
               || echo "::warning::snapshot round $i failed, trying again next round"
-            if [ $((i % 2)) -eq 1 ]; then gh workflow run update.yml --ref "${{ github.ref_name }}" || true; fi
+            gh workflow run update.yml --ref "${{ github.ref_name }}" || true
             echo "::endgroup::"
             [ "$i" -lt "$ROUNDS" ] && sleep $(( EVERY_SECONDS - ($(date +%s) - start) > 0 ? EVERY_SECONDS - ($(date +%s) - start) : 0 ))
           done

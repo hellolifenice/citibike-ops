@@ -1,7 +1,7 @@
 name: Rebuild and deploy site
 
 # Rebuilds the warehouse, runs every data test and the analysis, then redeploys the
-# website. Started every hour by the live status collector, after each trip ingest,
+# website. Started after every live snapshot (every 30 minutes), after each trip ingest,
 # on every push, and once a day as a backup.
 on:
   schedule:

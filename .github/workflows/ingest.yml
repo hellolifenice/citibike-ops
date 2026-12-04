@@ -2,7 +2,7 @@ name: Daily ingest (trip history + weather)
 
 # Once a day: download any new monthly trip files from Citi Bike's public bucket
 # (keeps the latest 12 months), refresh NOAA weather, save to the `data` branch,
-# then trigger the hourly workflow to rebuild the site.
+# then trigger a site rebuild.
 on:
   schedule:
     - cron: "41 6 * * *"

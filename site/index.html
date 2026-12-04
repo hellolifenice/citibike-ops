@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Citi Bike Ops Intelligence — NYC &amp; Jersey City</title>
   <meta name="description" content="Live analytics on Citi Bike: where stations run empty or full, what drives demand, a ridership forecast and a daily rebalancing plan. By Krishna Patel." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='9' cy='21' r='6' fill='none' stroke='%23257de0' stroke-width='3'/%3E%3Ccircle cx='23' cy='21' r='6' fill='none' stroke='%23257de0' stroke-width='3'/%3E%3Cpath d='M9 21 14 10h7l2 11' fill='none' stroke='%23191919' stroke-width='2.5'/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='9' cy='21' r='6' fill='none' stroke='%230a6cd6' stroke-width='3'/%3E%3Ccircle cx='23' cy='21' r='6' fill='none' stroke='%230a6cd6' stroke-width='3'/%3E%3Cpath d='M9 21 14 10h7l2 11' fill='none' stroke='%23191919' stroke-width='2.5'/%3E%3C/svg%3E" />
 </head>
 <body>
+  <div id="progress" aria-hidden="true"></div>
   <header class="top">
     <div class="wrap top-inner">
       <div class="brand">
-        <span class="dot"></span>
+        <span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="8.5" cy="21" r="5.5" fill="none" stroke="#fff" stroke-width="2.6"/><circle cx="23.5" cy="21" r="5.5" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M8.5 21 13.5 11h7.5l2.5 10M13.5 11l3.5 10h-8.5M19 8h3.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         <div>
           <div class="brand-title">Citi Bike Ops Intelligence</div>
           <div class="brand-sub">NYC &amp; Jersey City · live station data · by <a href="https://www.linkedin.com/in/krishnapatel711/" target="_blank" rel="noopener">Krishna Patel</a></div>
@@ -28,15 +29,24 @@
     </div>
   </header>
 
-  <main class="wrap" id="app">
-    <div id="sample-banner" class="banner" hidden>
-      Showing <b>sample data</b> — the real pipeline replaces this with live Citi Bike data on its next run.
-    </div>
-
-    <section id="overview">
+  <div class="hero">
+    <canvas id="hero-dots" aria-hidden="true"></canvas>
+    <canvas id="hero-flow" aria-hidden="true"></canvas>
+    <div class="hero-clock" aria-hidden="true"><b id="hero-clock"></b><span id="hero-caption"></span></div>
+    <div class="wrap hero-text" id="hero-text">
+      <div id="sample-banner" class="banner" hidden>
+        Showing <b>sample data</b> — the real pipeline replaces this with live Citi Bike data on its next run.
+      </div>
       <p class="eyebrow">The question</p>
       <h1>Where and when do Citi Bike stations run empty or full — and how many bikes should operations move to fix it?</h1>
       <p class="lede" id="lede"></p>
+      <a class="cta" href="#day">See a weekday unfold <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="ticker" id="ticker" aria-hidden="true"></div>
+  </div>
+
+  <main class="wrap" id="app">
+    <section id="overview" class="tiles-wrap">
       <div class="tiles" id="tiles"></div>
       <div class="grid-2">
         <div class="card">
@@ -57,6 +67,13 @@
       </div>
     </section>
 
+    <section id="day">
+      <p class="eyebrow">A weekday in four moments</p>
+      <h2 class="section-title">The city breathes in, then out</h2>
+      <p class="lede-s">Scroll through an average weekday. The line is trips per hour across every station, averaged over every day from <span id="story-window">the data window</span>.</p>
+      <div class="story" id="story"></div>
+    </section>
+
     <section id="stations">
       <p class="eyebrow">Reliability</p>
       <h2 class="section-title">Which stations fail riders most often</h2>
@@ -67,7 +84,7 @@
         <div id="table-problems" class="table-wrap"></div>
       </div>
       <div class="card">
-        <h2>Four kinds of station</h2>
+        <h2 id="segments-title">Kinds of station</h2>
         <p class="sub" id="segments-sub"></p>
         <div id="chart-segments" class="chart"></div>
         <div id="segments-counts" class="pill-row"></div>
@@ -139,7 +156,7 @@
       <h2 class="section-title">How it's built</h2>
       <div class="pipeline">
         <div class="step"><b>1 · Collect</b><span>GitHub Actions pulls live station status every 30 minutes, monthly trip files and daily NOAA weather</span></div>
-        <div class="step"><b>2 · Store</b><span>Python + DuckDB shrink ~4M trips/month into compact Parquet tables</span></div>
+        <div class="step"><b>2 · Store</b><span>Python + DuckDB shrink <span id="trips-month">millions of</span> trips/month into compact Parquet tables</span></div>
         <div class="step"><b>3 · Model</b><span>dbt builds a star schema (stations, station-days, snapshots) with automated data tests</span></div>
         <div class="step"><b>4 · Analyse</b><span>Regression, hypothesis tests, k-means segments, forecast model, rebalancing optimiser</span></div>
         <div class="step"><b>5 · Publish</b><span>This static site rebuilds and redeploys automatically — no server to keep running</span></div>

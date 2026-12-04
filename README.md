@@ -6,7 +6,7 @@ An end-to-end analytics project built on Citi Bike's public data. It answers one
 
 > **Which stations run out of bikes or docks, when does it happen, and how many bikes should a rebalancing crew move before each rush hour?**
 
-The site records Citi Bike's live feed every 30 minutes, rebuilds itself every hour, and checks for newly published trip history every day. Nobody has to run anything by hand.
+The site records Citi Bike's live feed every 30 minutes, rebuilds itself after every snapshot, and checks for newly published trip history every day. Nobody has to run anything by hand.
 
 ---
 
@@ -16,7 +16,7 @@ The site records Citi Bike's live feed every 30 minutes, rebuilds itself every h
 |---|---|---|
 | **Overview** | How busy is the system, and how is that trending? | Daily trips with a 7-day average, member vs casual share |
 | **Problem stations** | Which stations are empty or full most often, and at which rush hour? | Snapshots of all 2,500+ stations every 30 minutes; share of snapshots empty/full (published once a full week is collected) |
-| **Four kinds of station** | Which stations behave alike? | k-means on each station's weekday hourly pattern of departures and arrivals |
+| **Station segments** | Which stations behave alike? | k-means on each station's weekday hourly pattern of departures and arrivals |
 | **What drives demand** | How much do rain, cold and weekends cut ridership? Do members ride differently from casual riders? | OLS on log(trips) with robust (HC3) errors; Welch t-test and Mann-Whitney U |
 | **Forecast** | How many trips tomorrow, overall and per station? | Gradient boosting vs ridge regression, picked on a validation window and scored (WAPE) against a seasonal-naive baseline |
 | **Rebalancing plan** | Where should bikes go before the AM and PM peaks, and how many van trips is that? | Net-flow targets per station, then greedy nearest-neighbour pairing of surplus and deficit stations (≤ 4 km), 20 bikes per van |
@@ -45,7 +45,7 @@ flowchart LR
 - **Warehouse:** dbt-core + dbt-duckdb, a star schema (`dim_station`, `fct_station_day`, `fct_station_status`, …), generic and singular tests, a source freshness check, and auto-generated docs
 - **Analysis:** pandas, statsmodels (OLS, HC3), scipy (hypothesis tests), scikit-learn (k-means, HistGradientBoosting, RidgeCV)
 - **Front end:** Vite, Observable Plot, Leaflet, light and dark mode, colour-blind-checked palette
-- **Automation:** GitHub Actions (30-minute collector, hourly rebuild, daily ingest) and GitHub Pages
+- **Automation:** GitHub Actions (30-minute collector and rebuild, daily ingest) and GitHub Pages
 
 ## Data model (dbt)
 
@@ -72,7 +72,7 @@ Issues found by the tests on the real data, and how they're handled:
 
 - Some trip rows drop the trailing zero from station ids (`5980.1` instead of `5980.10`), which split one station into two. Ids are normalized in one dbt macro (`station_key`).
 - Some stations only ever appear as trip end points, so the station dimension is built from every source, not just trip starts.
-- The live feed lists 26 closed or temporary stations with 0 docks. Their capacity is treated as unknown, and stations reporting no bikes and no docks count as offline, not as "empty and full".
+- The live feed lists some closed or temporary stations with 0 docks. Their capacity is treated as unknown, and stations reporting no bikes and no docks count as offline, not as "empty and full".
 
 ## How it runs
 
@@ -80,8 +80,8 @@ Citi Bike publishes each month's trip file a few weeks after the month ends, so 
 
 | Workflow | Schedule | What it does |
 |---|---|---|
-| `snapshot.yml` | runs continuously | Snapshot of every station every 30 minutes → save to `data` branch → start a rebuild every hour. Each run lasts about 5.5 hours, then starts the next one (GitHub's scheduler alone is too unreliable for frequent jobs) |
-| `update.yml` | hourly (from the collector), on every push, daily backup | `dbt build` (with tests) → analysis → build the site → deploy to Pages |
+| `snapshot.yml` | runs continuously | Snapshot of every station every 30 minutes → save to `data` branch → start a rebuild. Each run lasts about 5.5 hours, then starts the next one (GitHub's scheduler alone is too unreliable for frequent jobs) |
+| `update.yml` | after every snapshot (every 30 min), on every push, daily backup | `dbt build` (with tests) → analysis → build the site → deploy to Pages |
 | `ingest.yml` | daily, or manually | Load any newly published monthly trip files (keeps the latest 12 months) and NOAA weather → save to `data` branch → trigger `update.yml` |
 
 If a dbt test fails, the deploy stops and the last good version stays live.

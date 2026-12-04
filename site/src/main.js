@@ -1,7 +1,10 @@
 import * as Plot from "@observablehq/plot";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/inter";
 import "./style.css";
+import { heroFlow, weekdayStory, countUp, reveal, scrollEffects, ticker } from "./motion.js";
 
 // ---------------------------------------------------------------- helpers
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -10,6 +13,9 @@ const C = () => ({
   grid: css("--grid"), surface: css("--surface-1"), good: css("--good"), warning: css("--warning"),
   serious: css("--serious"), critical: css("--critical"),
 });
+const rainText = (we) => we.rain_p_value >= 0.05
+  ? "no clear effect from rain"
+  : `${pct(Math.abs(we.rain_effect_pct_per_inch))} ${we.rain_effect_pct_per_inch < 0 ? "fewer" : "more"} trips per inch of rain`;
 const n0 = (x) => (x == null ? "–" : Math.round(x).toLocaleString("en-US"));
 const n1 = (x) => (x == null ? "–" : (+x).toFixed(1));
 const pct = (x, d = 0) => (x == null ? "–" : `${(+x).toFixed(d)}%`);
@@ -19,9 +25,9 @@ const fmtDate = (s, o = { month: "short", day: "numeric", year: "numeric" }) => 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const width = (el) => Math.max(320, el.clientWidth);
-const tile = (k, v, n = "") => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div>${n ? `<div class="n">${n}</div>` : ""}</div>`;
+const tile = (k, v, n = "", cls = "") => `<div class="tile ${cls}"><div class="k">${k}</div><div class="v">${v}</div>${n ? `<div class="n">${n}</div>` : ""}</div>`;
 const legend = (items) => `<div class="legend">${items.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join("")}</div>`;
-const plotStyle = () => ({ background: "transparent", color: C().ink2, fontSize: "12px", overflow: "visible" });
+const plotStyle = () => ({ background: "transparent", color: C().ink2, fontSize: "12px", overflow: "visible", fontFamily: css("--body") });
 
 async function load(name) {
   const r = await fetch(`./data/${name}.json`);
@@ -61,10 +67,13 @@ function overview(ov, findings, live, daily) {
   $("tiles").innerHTML = [
     tile("Trips analysed", n0(ov.trips_in_window), `${n0(ov.avg_weekday_trips)} per weekday on average`),
     tile("Stations", n0(ov.stations_total), "New York City + Jersey City / Hoboken"),
-    tile("Empty right now", n0(ov.live_empty_now), `of ${n0(ov.stations_live)} stations${ov.live_offline_now ? ` · ${n0(ov.live_offline_now)} offline` : ""}`),
-    tile("Full right now", n0(ov.live_full_now), "no free dock to return a bike"),
+    tile("Empty right now", n0(ov.live_empty_now), `of ${n0(ov.stations_live)} stations${ov.live_offline_now ? ` · ${n0(ov.live_offline_now)} offline` : ""}`, "empty"),
+    tile("Full right now", n0(ov.live_full_now), "no free dock to return a bike", "full"),
     tile("Members", pct(ov.member_share_pct), `e-bikes: ${pct(ov.ebike_share_pct)} of trips`),
   ].join("");
+  const months = Math.max(1, Math.round((day(ov.data_to) - day(ov.data_from)) / (30.44 * 864e5)));
+  $("trips-month").textContent = `~${(ov.trips_in_window / months / 1e6).toFixed(1)}M`;
+  $("story-window").textContent = `${fmtDate(ov.data_from)} to ${fmtDate(ov.data_to)}`;
   $("findings").innerHTML = findings.findings.map((f) => `<li>${esc(f)}</li>`).join("");
   $("live-sub").textContent = ov.live_snapshot_at
     ? `Live snapshot from ${new Date(ov.live_snapshot_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} (New York time). Click a dot for details.`
@@ -132,6 +141,9 @@ function stations(rb, seg) {
     { label: "Full at AM rush", num: true, html: (r) => pct01(r.pct_full_am_peak) },
   ], rb.problem_stations.slice(0, 15));
 
+  const nSeg = seg.counts.length;
+  const words = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
+  if (nSeg) $("segments-title").textContent = `${words[nSeg] ?? nSeg} kinds of station`;
   $("segments-sub").textContent = `Stations grouped by ${seg.method}. Lines show the share of a station's daily activity in each hour (weekdays).`;
   const el = $("chart-segments");
   const segs = [...new Set(seg.curves.map((d) => d.segment))];
@@ -167,7 +179,7 @@ function demand(hourly, we, rd, routes) {
 
   // weather
   $("weather-sub").innerHTML = `Each dot is one day. A regression on ${we.n_days} days (R² ${n1(we.r2)}) estimates
-    <b>${pct(Math.abs(we.rain_effect_pct_per_inch))} fewer trips per inch of rain</b> (95% CI ${pct(Math.abs(we.rain_effect_ci[1]))}–${pct(Math.abs(we.rain_effect_ci[0]))}),
+    <b>${rainText(we)}</b> (95% CI ${pct(Math.abs(we.rain_effect_ci[1]))}–${pct(Math.abs(we.rain_effect_ci[0]))}),
     holding temperature and day of week constant.`;
   el = $("chart-weather");
   const pts = we.points.map((d) => ({ ...d, kind: d.precip_in >= 0.1 ? "Rainy (≥ 0.1 in)" : "Dry" }));
@@ -287,8 +299,8 @@ function navHighlight() {
 
 // ---------------------------------------------------------------- boot
 const names = ["overview", "findings", "live_status", "daily", "hourly_profile", "weather_effect", "riders", "forecast",
-  "segments", "rebalancing", "top_routes", "data_quality"];
-Promise.all(names.map(load)).then(([ov, fi, live, daily, hourly, we, rd, fc, seg, rb, routes, dq]) => {
+  "segments", "rebalancing", "top_routes", "data_quality", "stations"];
+Promise.all(names.map(load)).then(([ov, fi, live, daily, hourly, we, rd, fc, seg, rb, routes, dq, st]) => {
   const run = (f) => { try { f(); } catch (e) { console.error(e); } };   // one broken chart never blanks the page
   run(() => overview(ov, fi, live, daily));
   run(() => stations(rb, seg));
@@ -296,5 +308,15 @@ Promise.all(names.map(load)).then(([ov, fi, live, daily, hourly, we, rd, fc, seg
   run(() => forecast(fc));
   run(() => rebalancing(rb));
   run(() => methods(dq, ov));
+  run(() => heroFlow($("hero-flow"), $("hero-dots"), st, hourly, $("hero-clock"), $("hero-caption")));
+  run(() => weekdayStory($("story"), hourly, st, n0));
+  run(() => ticker($("ticker"), [
+    `<b>${n0(ov.live_empty_now)}</b> stations empty right now`, `<b>${n0(ov.live_full_now)}</b> stations full`,
+    `<b>${n0(ov.trips_in_window)}</b> trips analysed`, `ridership forecast within <b>${pct(fc.wape_model_pct, 1)}</b>`, `weather model: <b>${rainText(we)}</b>`,
+    `<b>${n0(ov.stations_total)}</b> stations · NYC + Jersey City`, `live status every <b>30 min</b>`,
+  ]));
+  run(() => countUp());
+  run(() => reveal());
+  run(() => scrollEffects($("hero-text")));
   navHighlight();
 }).catch((e) => { $("app").insertAdjacentHTML("afterbegin", `<div class="banner">Could not load data: ${esc(e.message)}</div>`); });
