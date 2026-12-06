@@ -1,6 +1,6 @@
 # Citi Bike Ops Intelligence: NYC & Jersey City
 
-**Live dashboard → https://hellolifenice.github.io/citibike-ops/**
+**Live dashboard → https://krishnap711.github.io/citibike-ops/**
 
 An end-to-end analytics project built on Citi Bike's public data. It answers one operations question:
 
